@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shadow Arena — Developed by Karmraj</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080b14'/%3E%3Cpath d='M32 8l7 17 17 7-17 7-7 17-7-17-17-7 17-7z' fill='%23ff3b5c'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23f5c451'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" aria-label="Shadow Arena Game Canvas"></canvas>
+    <canvas id="gl-post-canvas" class="hidden" aria-hidden="true"></canvas>
+    <canvas id="hud-canvas" aria-hidden="true"></canvas>
+
+    <!-- Top In-Game HUD (shown during gameplay) -->
+    <div id="hud-overlay" class="hidden">
+      <div class="hud-top-bar">
+        <!-- Player 1 Minimal Panel: HP, Lives, Ability Cooldown -->
+        <div class="hud-player hud-p1">
+          <div class="hud-stats">
+            <div class="hud-bars">
+              <div class="hp-track"><div class="hp-trail" id="p1-hp-trail"></div><div class="hp-fill p1-hp" id="p1-hp-bar"></div></div>
+            </div>
+            <div class="lives-row" id="p1-lives"></div>
+            <div class="ability-readout" id="p1-ability">ABILITY READY</div>
+          </div>
+        </div>
+
+        <!-- Player 2 Minimal Panel: HP, Lives, Ability Cooldown -->
+        <div class="hud-player hud-p2" id="hud-p2-panel">
+          <div class="hud-stats hud-stats-right">
+            <div class="hud-bars">
+              <div class="hp-track"><div class="hp-trail" id="p2-hp-trail"></div><div class="hp-fill p2-hp" id="p2-hp-bar"></div></div>
+            </div>
+            <div class="lives-row lives-right" id="p2-lives"></div>
+            <div class="ability-readout ability-right" id="p2-ability">ABILITY READY</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alert Toast (errors only) -->
+      <div id="banner-toast" class="banner-toast hidden"></div>
+    </div>
+
+    <!-- Main Menu Overlay -->
+    <div id="menu-overlay" class="overlay-screen">
+      <div class="menu-backdrop-vignette"></div>
+      <div class="menu-container">
+        <header class="title-header">
+          <div class="title-kanji">DEVELOPED BY KARMRAJ</div>
+          <h1>SHADOW ARENA</h1>
+          <p class="subtitle">Action Platformer &amp; 1v1 Arena Combat — 35 Realms, 12 Fighters, 15 Weapons &amp; 15 Abilities</p>
+        </header>
+
+        <div class="mode-grid">
+          <button class="mode-card active" data-mode="race2p" id="card-race2p">
+            <div class="mode-icon">⛩️</div>
+            <div class="mode-info">
+              <h3>2P Friend Puzzle Race</h3>
+              <p>Split-screen race with 3 Lives each. Clear traps, defeat enemies, and reach the portal first or outlast your rival.</p>
+            </div>
+          </button>
+
+          <button class="mode-card" data-mode="duel1v1" id="card-duel1v1">
+            <div class="mode-icon">⚔️</div>
+            <div class="mode-info">
+              <h3>1v1 Shadow Duel</h3>
+              <p>Head-to-head arena battle with 3 Lives! Unleash weapons, dashes, parries, and special abilities to dominate.</p>
+            </div>
+          </button>
+
+          <button class="mode-card" data-mode="solo" id="card-solo">
+            <div class="mode-icon">🌙</div>
+            <div class="mode-info">
+              <h3>Solo Adventure Trial</h3>
+              <p>Conquer 35 unique realms solo with 3 Lives, hidden shortcuts, rune puzzles, and powerful arena bosses.</p>
+            </div>
+          </button>
+        </div>
+
+        <!-- Opponent & Render Options -->
+        <div class="menu-options-bar">
+          <div class="option-group" id="opponent-toggle-group">
+            <span class="opt-label">Player 2:</span>
+            <button class="pill-btn active" data-p2="human" id="opt-p2-human">Local Friend (Same Keyboard / Pad)</button>
+            <button class="pill-btn" data-p2="ai" id="opt-p2-ai">Shadow AI Rival</button>
+          </div>
+          <div class="option-group online-options" id="online-options-group">
+            <span class="opt-label">Online:</span>
+            <button class="pill-btn" id="opt-online">WebSocket Friend</button>
+            <div class="room-controls">
+              <button class="pill-btn room-intent-btn" id="btn-create-room" data-intent="create" type="button">CREATE ROOM</button>
+              <button class="pill-btn room-intent-btn" id="btn-join-room" data-intent="join" type="button">JOIN ROOM</button>
+
+            </div>
+          </div>
+          <div class="option-group">
+            <span class="opt-label">Render Scale:</span>
+            <button class="pill-btn active" data-scale="ultra" id="opt-scale-ultra">4K Ultra</button>
+            <button class="pill-btn" data-scale="high" id="opt-scale-high">HD Performance</button>
+            <button class="pill-btn" id="btn-open-visuals" type="button">⚙ VISUALS</button>
+          </div>
+        </div>
+
+        <section class="loadout-section" aria-label="Character, weapon and ability loadout">
+          <div class="loadout-heading">
+            <div><span class="loadout-kicker">HERO &amp; GEAR</span><h3>YOUR BATTLE LOADOUT</h3></div>
+            <p>Select your character, dual weapons, and special ability.</p>
+          </div>
+          <div class="loadout-summary-grid three-cols">
+            <button class="loadout-entry-btn characters-entry" id="btn-open-characters-page" type="button">
+              <div class="entry-top">
+                <span class="entry-badge">🧑 CHARACTER</span>
+                <span class="entry-count" id="characters-count-badge">12 FIGHTERS</span>
+              </div>
+              <div class="entry-equipped" id="menu-character-summary">NINJA</div>
+              <span class="entry-cta">SELECT CHARACTER →</span>
+            </button>
+            <button class="loadout-entry-btn weapons-entry" id="btn-open-weapons-page" type="button">
+              <div class="entry-top">
+                <span class="entry-badge">⚔ WEAPON ARMORY</span>
+                <span class="entry-count" id="weapons-count-badge">15 WEAPONS</span>
+              </div>
+              <div class="entry-equipped" id="menu-weapons-summary">SLOT 1 &amp; SLOT 2</div>
+              <span class="entry-cta">SELECT WEAPONS →</span>
+            </button>
+            <button class="loadout-entry-btn abilities-entry" id="btn-open-abilities-page" type="button">
+              <div class="entry-top">
+                <span class="entry-badge">✧ ABILITY DOJO</span>
+                <span class="entry-count" id="abilities-count-badge">15 JUTSU</span>
+              </div>
+              <div class="entry-equipped" id="menu-ability-summary">ACTIVE ABILITY</div>
+              <span class="entry-cta">SELECT ABILITY →</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Level / Arena Selector Trigger -->
+        <div class="selector-section">
+          <div class="selector-header">
+            <h4 id="selector-title">SELECTED REALM (35 UNIQUE LEVELS)</h4>
+          </div>
+          <button class="loadout-entry-btn levels-entry" id="btn-open-levels-page" type="button">
+            <div class="entry-top">
+              <span class="entry-badge">🗺️ LEVELS &amp; ARENAS</span>
+              <span class="entry-count" id="levels-count-badge">35 LEVELS</span>
+            </div>
+            <div class="entry-equipped" id="menu-level-summary">REALM 1 · Bamboo Mist Valley</div>
+            <span class="entry-cta">SHOW ALL LEVELS (10 PER PAGE) →</span>
+          </button>
+        </div>
+
+        <div class="menu-footer">
+          <button class="secondary-cta" id="btn-play-with-friend" type="button">PLAY WITH FRIEND</button>
+          <button class="primary-cta" id="btn-start-game">▶ PLAY NOW</button>
+          <button class="secondary-cta" id="btn-show-controls">CONTROLS &amp; GUIDE</button>
+        </div>
+        <div class="dev-credit-footer">SHADOW ARENA · Developed by Karmraj</div>
+      </div>
+    </div>
+
+    <!-- Dedicated Character Selection Page -->
+    <div id="characters-page" class="overlay-screen hidden" aria-label="Character Selection Page">
+      <div class="menu-backdrop-vignette"></div>
+      <div class="menu-container loadout-page-container">
+        <div class="loadout-page-header">
+          <div>
+            <span class="loadout-kicker">CHOOSE YOUR FIGHTER</span>
+            <h2>🧑 CHARACTER</h2>
+            <p class="subtitle">Select your fighter: Naruto, Gojo, Tanjiro, Sukuna, Luffy, Goku, Doraemon, Oggy, Shinchan, Ninja, Chhota Bheem, or Beerus.</p>
+          </div>
+          <div class="loadout-page-nav">
+            <button class="secondary-cta" id="btn-characters-to-weapons" type="button">⚔ WEAPON ARMORY →</button>
+            <button class="primary-cta" id="btn-characters-back" type="button">✓ DONE &amp; BACK</button>
+          </div>
+        </div>
+        <div class="loadout-grid ability-page-grid" id="character-loadout-grid"></div>
+      </div>
+    </div>
+
+    <!-- Dedicated Weapons Armory Page -->
+    <div id="weapons-page" class="overlay-screen hidden" aria-label="Weapons Selection Page">
+      <div class="menu-backdrop-vignette"></div>
+      <div class="menu-container loadout-page-container">
+        <div class="loadout-page-header">
+          <div>
+            <span class="loadout-kicker">SHINOBI ARSENAL</span>
+            <h2>⚔ WEAPON ARMORY</h2>
+            <p class="subtitle">Choose two distinct weapons for quick-swap combat (press Q / M in battle).</p>
+          </div>
+          <div class="loadout-page-nav">
+            <button class="secondary-cta" id="btn-weapons-to-abilities" type="button">✧ ABILITY DOJO →</button>
+            <button class="primary-cta" id="btn-weapons-back" type="button">✓ DONE &amp; BACK</button>
+          </div>
+        </div>
+        <div class="weapon-slots" role="group" aria-label="Chosen weapon slots">
+          <button class="loadout-slot active" id="weapon-slot-0" type="button">SLOT 1</button>
+          <button class="loadout-slot" id="weapon-slot-1" type="button">SLOT 2</button>
+        </div>
+        <div class="loadout-filter-bar" id="weapon-filter-bar">
+          <button class="pill-btn active" data-wfilter="all" type="button">ALL WEAPONS</button>
+          <button class="pill-btn" data-wfilter="pierce" type="button">ARMOR PIERCE</button>
+          <button class="pill-btn" data-wfilter="homing" type="button">HOMING</button>
+          <button class="pill-btn" data-wfilter="spread" type="button">SPREAD / AOE</button>
+          <button class="pill-btn" data-wfilter="boomerang" type="button">BOOMERANG</button>
+        </div>
+        <div class="loadout-grid weapon-page-grid" id="weapon-loadout-grid"></div>
+      </div>
+    </div>
+
+    <!-- Dedicated Abilities Dojo Page -->
+    <div id="abilities-page" class="overlay-screen hidden" aria-label="Abilities Selection Page">
+      <div class="menu-backdrop-vignette"></div>
+      <div class="menu-container loadout-page-container">
+        <div class="loadout-page-header">
+          <div>
+            <span class="loadout-kicker">FORBIDDEN CHAKRA ARTS</span>
+            <h2>✧ ABILITY DOJO</h2>
+            <p class="subtitle">Select your ultimate jutsu ability (press E / R / ' in battle).</p>
+          </div>
+          <div class="loadout-page-nav">
+            <button class="secondary-cta" id="btn-abilities-to-weapons" type="button">← ⚔ WEAPON ARMORY</button>
+            <button class="primary-cta" id="btn-abilities-back" type="button">✓ DONE &amp; BACK</button>
+          </div>
+        </div>
+        <div class="loadout-grid ability-page-grid" id="ability-loadout-grid"></div>
+      </div>
+    </div>
+
+    <!-- Dedicated Paginated Levels Page (10 per page) -->
+    <div id="levels-page" class="overlay-screen hidden" aria-label="Levels Selection Page">
+      <div class="menu-backdrop-vignette"></div>
+      <div class="menu-container loadout-page-container">
+        <div class="loadout-page-header">
+          <div>
+            <span class="loadout-kicker">SHINOBI EXPEDITION</span>
+            <h2 id="levels-page-title">🗺️ SELECT REALM</h2>
+            <p class="subtitle" id="levels-page-subtitle">Showing 10 levels per page — click Next to browse more realms.</p>
+          </div>
+          <div class="loadout-page-nav">
+            <button class="secondary-cta" id="btn-levels-back" type="button">← GO BACK</button>
+            <button class="primary-cta hidden" id="btn-levels-start" type="button">▶ START MATCH</button>
+          </div>
+        </div>
+        <div class="level-cards level-page-grid" id="level-selector"></div>
+        <div class="levels-pagination">
+          <button class="secondary-cta" id="btn-levels-prev" type="button">← PREV</button>
+          <div class="levels-page-dots" id="levels-page-dots"></div>
+          <span class="levels-page-status" id="levels-page-status">PAGE 1 / 4</span>
+          <button class="primary-cta" id="btn-levels-next" type="button">NEXT →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Online Room Modal -->
+    <div id="friend-room-modal" class="overlay-screen hidden">
+      <div class="modal-card small-modal friend-room-card">
+        <div class="modal-header">
+          <h2>PRIVATE 1v1 ROOM</h2>
+          <button class="icon-btn" id="btn-close-friend-room" type="button" aria-label="Close">✕</button>
+        </div>
+        <p class="modal-sub">Create a private room or enter your friend's room code.</p>
+        <div class="friend-room-actions">
+          <button class="secondary-cta" id="btn-modal-create" type="button">＋ CREATE ROOM</button>
+          <button class="secondary-cta" id="btn-modal-join" type="button">↗ JOIN ROOM</button>
+        </div>
+        <label class="room-code-label" for="online-room">ROOM PASSWORD</label>
+        <div class="friend-code-row">
+          <input id="online-room" class="room-input friend-room-input" placeholder="ENTER ROOM CODE" maxlength="24" autocomplete="off" />
+          <button class="pill-btn" id="btn-copy-room" type="button">COPY</button>
+        </div>
+        <p id="friend-room-status" class="friend-room-status" aria-live="polite">Choose Create Room or Join Room to continue.</p>
+        <button class="primary-cta friend-connect-btn" id="btn-connect-room" type="button">CONNECT &amp; PLAY 1v1</button>
+      </div>
+    </div>
+
+    <!-- Controls & Guide Modal -->
+    <div id="controls-modal" class="overlay-screen hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>SHINOBI COMBAT &amp; CONTROLS</h2>
+          <button class="icon-btn" id="btn-close-controls">✕</button>
+        </div>
+        <div class="controls-columns">
+          <div class="ctrl-box p1-box">
+            <h3>P1 KURO (Crimson)</h3>
+            <ul>
+              <li><span>Move</span><kbd>A</kbd> <kbd>D</kbd></li>
+              <li><span>Jump / Double Jump / Wall Jump</span><kbd>W</kbd> <small>(Solo: also Space)</small></li>
+              <li><span>Crouch / Dodge / Drop</span><kbd>S</kbd></li>
+              <li><span>Throw Star (Shuriken)</span><kbd>F</kbd></li>
+              <li><span>Katana Slash (Deflects Stars!)</span><kbd>G</kbd></li>
+              <li><span>Mouse Attacks</span><kbd>Left Click</kbd> Throw <kbd>Right Click</kbd> Slash</li>
+              <li><span>Swap Weapon Slot</span><kbd>Q</kbd></li>
+              <li><span>Shadow Dash / Parry</span><kbd>H</kbd></li>
+              <li><span>Selected Magic Ability (15s recharge)</span><kbd>E</kbd> or <kbd>R</kbd></li>
+            </ul>
+          </div>
+          <div class="ctrl-box p2-box">
+            <h3>P2 AOI (Azure)</h3>
+            <ul>
+              <li><span>Move</span><kbd>←</kbd> <kbd>→</kbd></li>
+              <li><span>Jump / Double Jump / Wall Jump</span><kbd>↑</kbd></li>
+              <li><span>Crouch / Dodge / Drop</span><kbd>↓</kbd></li>
+              <li><span>Throw Star (Shuriken)</span><kbd>K</kbd> or <kbd>Num1</kbd></li>
+              <li><span>Katana Slash (Deflects Stars!)</span><kbd>L</kbd> or <kbd>Num2</kbd></li>
+              <li><span>Swap Weapon Slot</span><kbd>Num4</kbd> or <kbd>M</kbd></li>
+              <li><span>Shadow Dash / Parry</span><kbd>;</kbd> or <kbd>Num3</kbd></li>
+              <li><span>Selected Magic Ability (15s recharge)</span><kbd>'</kbd> or <kbd>Num0</kbd></li>
+            </ul>
+          </div>
+        </div>
+        <div class="guide-notes">
+          <p><strong>Gamepads:</strong> Plug in 1 or 2 controllers — Left Stick/D-Pad moves, A/Cross jumps, X/Square throws Shuriken, Y/Triangle slashes Katana, B/Circle dashes, RB/R1 triggers Chakra Ultimate.</p>
+          <p><strong>Online controls:</strong> Each player uses their own computer. On either computer, move with either WASD or the Arrow keys; both layouts control only that computer’s own fighter. Jump: W / ↑ / Space; crouch: S / ↓. Attack: F/J, slash: G/K, swap: Q/M, dash: H/Shift, ability: E/R.</p>
+          <p><strong>Mouse combat:</strong> Click inside the game to throw a Shuriken; right-click to Katana Slash. Mouse attacks control the local fighter only.</p>
+          <p><strong>Loadout:</strong> Open the WEAPONS or ABILITIES section to browse separately. Choose any two weapons and one magic ability. Press Q/M to swap weapon slots. Magic abilities recharge for 15 seconds and cannot be changed during a match.</p>
+          <p><strong>Private 1v1 rooms:</strong> Host: choose <em>Create Room</em>, copy the generated code, and start the selected arena. Friend: choose <em>Join Room</em>, enter that code, then start. The host is P1 and the joining friend is P2; rooms hold exactly two players.</p>
+          <p><strong>Puzzle Mechanics:</strong> Step on glowing pressure plates, push Rune Crates onto heavy switches, strike crystal levers with Shurikens or Katana, ride moving lifts &amp; wind updrafts, and enter paired Shadow Portals.</p>
+          <p><strong>Enemies (Weak → Boss):</strong> Scouts and Frost Raiders (Kunai bursts), Archers (Poison Darts), Arc Drones (electric spreads), Siege Wardens (jumpable shockwaves), Shades (blink strikes), Samurai, Onmyoji, and the Eclipse Sovereign (homing orb storm).</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pause-modal" class="overlay-screen hidden">
+      <div class="modal-card small-modal">
+        <h2>PAUSED IN SHADOW</h2>
+        <p class="modal-sub">Take a breath, shinobi.</p>
+        <div class="modal-actions">
+          <button class="primary-cta" id="btn-resume">RESUME</button>
+          <button class="secondary-cta" id="btn-pause-visuals" type="button">⚙ VISUAL SETTINGS</button>
+          <button class="secondary-cta" id="btn-restart-level">RESTART MATCH</button>
+          <button class="secondary-cta" id="btn-back-menu">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Visual & Accessibility Settings Modal -->
+    <div id="visuals-modal" class="overlay-screen hidden">
+      <div class="modal-card small-modal visuals-modal-card">
+        <div class="modal-header">
+          <h2>VISUALS &amp; COMFORT</h2>
+          <button class="icon-btn" id="btn-close-visuals" type="button" aria-label="Close">✕</button>
+        </div>
+        <p class="modal-sub" id="visuals-backend-info">Pipeline: Initializing...</p>
+        <div class="visual-settings-list">
+          <div class="vis-row">
+            <label for="vis-quality">Quality Tier</label>
+            <select id="vis-quality" class="vis-select">
+              <option value="auto">Auto-Adaptive (60 FPS Lock)</option>
+              <option value="ultra">Ultra (4K / Max VFX)</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low (Max Speed)</option>
+            </select>
+          </div>
+          <div class="vis-row">
+            <label for="vis-bloom">Real Bloom &amp; Glow</label>
+            <input type="checkbox" id="vis-bloom" checked />
+          </div>
+          <div class="vis-row">
+            <label for="vis-motion-blur">Motion Blur Trails</label>
+            <input type="checkbox" id="vis-motion-blur" checked />
+          </div>
+          <div class="vis-row">
+            <label for="vis-shake">Screen Shake <span id="vis-shake-val">100%</span></label>
+            <input type="range" id="vis-shake" min="0" max="100" step="5" value="100" />
+          </div>
+          <div class="vis-row">
+            <label for="vis-flash">Flash Intensity (Safe) <span id="vis-flash-val">100%</span></label>
+            <input type="range" id="vis-flash" min="10" max="100" step="5" value="100" />
+          </div>
+          <div class="vis-row">
+            <label for="vis-particles">Particle Density <span id="vis-particles-val">100%</span></label>
+            <input type="range" id="vis-particles" min="25" max="100" step="5" value="100" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="primary-cta" id="btn-visuals-done" type="button">DONE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory / Match End Modal -->
+    <div id="victory-modal" class="overlay-screen hidden">
+      <div class="modal-card victory-card">
+        <div class="victory-kanji" id="victory-kanji">VICTORY</div>
+        <h2 id="victory-title">PLAYER 1 WINS!</h2>
+        <p id="victory-reason">First to reach the Torii Extraction Gate</p>
+        <div class="victory-stats" id="victory-stats"></div>
+        <div class="modal-actions">
+          <button class="primary-cta" id="btn-next-level">NEXT REALM</button>
+          <button class="secondary-cta" id="btn-rematch">PLAY AGAIN</button>
+          <button class="secondary-cta" id="btn-victory-menu">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/levels.js"></script>
+  <script defer src="js/pipeline.js"></script>
+  <script defer src="js/environment.js"></script>
+  <script defer src="js/characters.js"></script>
+  <script defer src="js/enemies.js"></script>
+  <script defer src="js/weapons_vfx.js"></script>
+  <script defer src="js/ultimates_vfx.js"></script>
+  <script defer src="js/hud.js"></script>
+  <script defer src="js/graphics.js"></script>
+  <script defer src="js/entities.js"></script>
+  <script defer src="js/engine.js"></script>
+  <script defer src="js/network.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "kage-no-michi-shadow-ninja",
+  "version": "1.0.0",
+  "description": "4K Shadow Ninja Puzzle-Platformer & 1v1 Arena Duel",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/game.test.js"
+  }
+}
