@@ -17,6 +17,7 @@ Then open `http://localhost:8765`.
 both select the same mode/arena and press **Enter the Shadows**. The first player is the host (P1);
 the second is P2. Rooms accept exactly two players.
 For play over the internet, deploy this Node server or forward TCP port 8765 on the host's router.
+For Vercel, the repository-root `vercel.json` publishes `car-game/` as the static site. Solo and local play work there; online friend rooms require the separate Node.js WebSocket relay and are not provided by Vercel's static deployment.
 
 ## Game Modes
 
